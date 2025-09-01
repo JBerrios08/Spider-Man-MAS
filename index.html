@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spiderman en telaraña – Modelo masa-resorte (v2.1)</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['\\[','\\]']] },
+  svg: { fontCache: 'global' }
+};
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+<style>
+  :root{--bg:#081022;--card:#0f1630;--panel:#131f41;--accent:#bfe7ff;--muted:#d6ecff;--border:#1f2e57;}
+  body{background:var(--bg);color:#fff}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:1rem}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:.8rem}
+  canvas{background:#060c1b;border:1px solid var(--border);border-radius:1rem}
+  .muted{color:var(--muted)}
+  .readout .value{font-size:1.35rem;font-weight:700;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+  .math{font-size:1.25rem;color:#fff}
+  .btn{border-radius:.8rem}
+  .mini{font-variant-numeric:tabular-nums}
+  .shadow-txt{text-shadow:0 1px 2px rgba(0,0,0,.6)}
+  .form-label, .form-check-label, .shadow-txt{color: rgba(255, 0, 0, 0.627);}
+</style>
+</head>
+<body>
+<div class="container py-4">
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <div class="card p-3">
+        <div class="d-flex flex-wrap gap-3 justify-content-between align-items-center">
+          <h1 class="h4 mb-0 shadow-txt">Spiderman en telaraña (masa–resorte)</h1>
+          <div class="panel p-2">
+            <div class="small text-uppercase muted">Fórmulas</div>
+            <div class="math">
+              \( \omega^2=\tfrac{k}{m},\quad \omega=2\pi f,\quad f=\tfrac{1}{T} \)<br>
+              \( x_0=\tfrac{mg}{k},\quad y(t)=x_0 + A\cos(2\pi f\,t) \)
+            </div>
+          </div>
+        </div>
+
+        <canvas id="scene" width="880" height="520" class="mt-3"></canvas>
+
+        <div class="row text-center mt-3 readout">
+          <div class="col-6 col-md-2"><div class="muted">\(f\)</div><div id="fOut" class="value">— Hz</div></div>
+          <div class="col-6 col-md-2"><div class="muted">\(T\)</div><div id="TOut" class="value">— s</div></div>
+          <div class="col-6 col-md-2"><div class="muted">Masa</div><div id="mOut" class="value">— kg</div></div>
+          <div class="col-6 col-md-2"><div class="muted">\(k\)</div><div id="kOut" class="value mini">— N/m</div></div>
+          <div class="col-6 col-md-2"><div class="muted">\(x_0\)</div><div id="x0Out" class="value">— m</div></div>
+          <div class="col-6 col-md-2"><div class="muted">Amplitud</div><div id="AOut" class="value">— cm</div></div>
+        </div>
+
+        <div class="mt-3 small muted">
+          Tip: en <b>Fijar f</b> puedes poner \(f=20\) Hz y ver cómo cambia \(k\) cuando se sube Mary Jane.
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="card p-3">
+        <h2 class="h5 mb-2 shadow-txt">Controles (unidades reales)</h2>
+
+        <!-- Modo -->
+        <div class="panel p-2 mb-2">
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="mode" id="modeCalcF" checked>
+            <label class="form-check-label" for="modeCalcF">Calcular <b>f</b> desde \(k\) y la masa</label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="mode" id="modeFixF">
+            <label class="form-check-label" for="modeFixF">Fijar <b>f</b> y recalcular \(k=m_\text{total}(2\pi f)^2\)</label>
+          </div>
+        </div>
+
+        <div id="fBlock" class="mb-2">
+          <label class="form-label">Frecuencia \(f\) (Hz)</label>
+          <div class="input-group">
+            <input id="fSet" type="text" class="form-control" value="20">
+            <span class="input-group-text">Hz</span>
+          </div>
+        </div>
+
+        <label class="form-label">Constante elástica \(k\) (N/m)</label>
+        <div class="input-group mb-2">
+          <input id="kVal" type="text" class="form-control" value="947482.02">
+          <button id="calibrate" class="btn btn-outline-info">Calibrar k (m=60, f=20 Hz)</button>
+        </div>
+
+        <label class="form-label mt-2">Masa de Spiderman (kg)</label>
+        <div class="input-group mb-2">
+          <input id="mSp" type="text" class="form-control" value="60">
+          <span class="input-group-text">kg</span>
+        </div>
+
+        <div class="form-check form-switch mb-2">
+          <input class="form-check-input" type="checkbox" id="withMJ" checked>
+          <label class="form-check-label" for="withMJ">Mary Jane se sube</label>
+        </div>
+
+        <label class="form-label">Masa de Mary Jane (kg)</label>
+        <div class="input-group mb-3">
+          <input id="mMJ" type="text" class="form-control" value="50">
+          <span class="input-group-text">kg</span>
+        </div>
+
+        <label class="form-label">Longitud sin estirar \(L_0\) (m)</label>
+        <div class="input-group mb-2">
+          <input id="L0" type="text" class="form-control" value="1,20">
+          <span class="input-group-text">m</span>
+        </div>
+
+        <label class="form-label">Amplitud (cm)</label>
+        <input id="amp" type="range" class="form-range" min="1" max="60" value="30">
+
+        <label class="form-label mt-2">Escala de dibujo (px por metro)</label>
+        <input id="ppm" type="range" class="form-range" min="120" max="360" value="240">
+        <div class="d-grid gap-2 mt-1 mb-3">
+          <button id="autoscale" class="btn btn-outline-light">Auto-ajustar escala</button>
+        </div>
+
+        <label class="form-label">Velocidad de animación</label>
+        <select id="speed" class="form-select mb-3">
+          <option value="0.5">Lento</option>
+          <option value="1" selected>Normal</option>
+          <option value="1.5">Rápido</option>
+          <option value="2">Muy rápido</option>
+        </select>
+
+        <div class="d-flex gap-2">
+          <button id="playBtn" class="btn btn-success flex-fill">▶ Iniciar</button>
+          <button id="pauseBtn" class="btn btn-warning flex-fill">⏸ Pausa</button>
+          <button id="resetBtn" class="btn btn-secondary flex-fill">⟲ Reiniciar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===== Utilidades / Física real (SI) ===== */
+const g = 9.80665;
+const $ = id => document.getElementById(id);
+const canvas = $("scene"), ctx = canvas.getContext("2d");
+let running = true, t0 = performance.now()/1000;
+
+/* Parseo robusto: acepta "1,2" o "1.2" */
+const num = (el) => {
+  const v = (typeof el === "string" ? el : el.value || "").toString().trim().replace(',', '.');
+  const x = parseFloat(v);
+  return Number.isFinite(x) ? x : 0;
+};
+
+function state(){
+  const mSp = num($("mSp")) || 60;
+  const mMJ = num($("mMJ")) || 50;
+  const withMJ = $("withMJ").checked;
+  const m = withMJ ? (mSp + mMJ) : mSp;
+
+  const modeFixF = $("modeFixF").checked;
+  const fSet = Math.max(0.01, num($("fSet")) || 20);
+
+  let k;
+  if (modeFixF) {
+    // k desde f y masa total
+    k = m * Math.pow(2*Math.PI*fSet, 2);
+    $("kVal").value = k.toFixed(2);
+  } else {
+    k = Math.max(1000, num($("kVal")) || 947482.02);
+  }
+
+  const f = modeFixF ? fSet : (1/(2*Math.PI))*Math.sqrt(k/m);
+  const T = 1/f;
+  const x0 = (m*g)/k;
+
+  const A = (num($("amp")) || 30)/100;            // m
+  const L0 = Math.max(0.1, num($("L0")) || 1.2);  // m
+  const ppm = num($("ppm")) || 240;               // px/m
+  const speed = num($("speed")) || 1;
+
+  return {mSp,mMJ,withMJ,m,k,A,L0,ppm,speed,f,T,x0,modeFixF};
+}
+
+function calibrateK(){
+  const mSp = num($("mSp")) || 60;
+  const k = (2*Math.PI*20)**2 * mSp; // f=20 Hz con la masa de Spiderman
+  $("kVal").value = k.toFixed(2);
+  updateReadouts();
+}
+
+/* Auto escala para que quepa L0 + x0 + A */
+function autoScale(){
+  const {L0, x0, A} = state();
+  const marginPx = 120;
+  const drawable = canvas.height - marginPx;
+  const neededM = L0 + x0 + A + 0.2;
+  let ppm = drawable / neededM;
+  ppm = Math.max(120, Math.min(360, ppm));
+  $("ppm").value = Math.round(ppm);
+  updateReadouts();
+}
+
+function updateReadouts(){
+  const {m,k,f,T,x0,A} = state();
+  $("mOut").textContent = m.toFixed(2)+" kg";
+  $("kOut").textContent = k.toLocaleString(undefined,{maximumFractionDigits:2})+" N/m";
+  $("fOut").textContent = f.toFixed(2)+" Hz";
+  $("TOut").textContent = T.toFixed(3)+" s";
+  $("x0Out").textContent = x0.toFixed(3)+" m";
+  $("AOut").textContent = (A*100).toFixed(0)+" cm";
+}
+
+function drawRuler(ppm){
+  const left = 70, top = 40, bottom = canvas.height-40;
+  ctx.strokeStyle="#e8d07a"; ctx.lineWidth=10;
+  ctx.beginPath(); ctx.moveTo(left, top); ctx.lineTo(left, bottom); ctx.stroke();
+
+  ctx.strokeStyle="#2f2b1e"; ctx.lineWidth=2;
+  const totalM = (bottom-top)/ppm;
+  const totalCM = Math.floor(totalM*100);
+  for(let cm=0; cm<=totalCM; cm++){
+    const y = top + (cm/100)*ppm;
+    const len = (cm%10===0)? 16 : (cm%5===0?10:6);
+    ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(left+len, y); ctx.stroke();
+    if(cm%10===0){
+      ctx.fillStyle="#ffffff"; ctx.font="bold 12px system-ui,Segoe UI,Roboto";
+      ctx.fillText(String(cm), left+20, y+4);
+    }
+  }
+  ctx.fillStyle="#ffffff"; ctx.font="bold 12px system-ui";
+  ctx.fillText("cm", left+20, top-8);
+}
+
+function drawSpring(x, yTop, yBottom, coils=14){
+  const amp = 16; const h = yBottom - yTop; const dy = h/(coils*2);
+  ctx.lineWidth = 2; ctx.strokeStyle = "#bfe7ff";
+  ctx.beginPath(); ctx.moveTo(x, yTop);
+  for(let i=0;i<coils*2;i++){
+    const nx = x + (i%2===0 ? -amp : amp);
+    const ny = yTop + (i+1)*dy;
+    ctx.lineTo(nx, ny);
+  }
+  ctx.lineTo(x, yBottom); ctx.stroke();
+}
+
+function drawSpidey(x, y){
+  const w=66, h=98, r=12;
+  // guía
+  ctx.strokeStyle="#b8e0ff"; ctx.setLineDash([4,4]); ctx.lineWidth=2;
+  ctx.beginPath(); ctx.moveTo(x, 40); ctx.lineTo(x, y-h/2); ctx.stroke(); ctx.setLineDash([]);
+
+  // cabeza
+  ctx.fillStyle="#ff2e2e"; ctx.beginPath(); ctx.arc(x, y-h/2, r, 0, Math.PI*2); ctx.fill();
+  // ojos blancos con borde
+  ctx.fillStyle="#fff";
+  ctx.beginPath(); ctx.ellipse(x-5, y-h/2, 6, 3.5, -0.2, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x+5, y-h/2, 6, 3.5, 0.2, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle="#000"; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.ellipse(x-5, y-h/2, 6, 3.5, -0.2, 0, Math.PI*2); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(x+5, y-h/2, 6, 3.5, 0.2, 0, Math.PI*2); ctx.stroke();
+
+  // torso
+  ctx.fillStyle="#1e40af"; ctx.fillRect(x-w/2, y-h/2+r, w, h-r);
+  ctx.fillStyle="#ff2e2e"; ctx.fillRect(x-w/2, y-h/2+r, w, 24);
+  // logo sencillo
+  ctx.fillStyle="#000"; ctx.fillRect(x-7, y-h/2+24, 14, 10);
+  for(let i=0;i<4;i++){ ctx.fillRect(x-11+i*6, y-h/2+22, 2, 16); }
+  // sombra
+  ctx.fillStyle="rgba(0,0,0,.25)"; ctx.beginPath(); ctx.ellipse(x, y+h/2+10, 40, 12, 0, 0, Math.PI*2); ctx.fill();
+}
+
+function render(time){
+  const {m,k,f,x0,A,L0,ppm,speed} = state();
+  const t = (time/1000 - t0)*speed;
+
+  const anchorX = canvas.width/2, anchorY = 40;
+
+  const L0px = L0*ppm, x0px = x0*ppm, ydynPx = (A*Math.cos(2*Math.PI*f*t))*ppm;
+  let massCenter = anchorY + L0px + x0px + ydynPx;
+  massCenter = Math.max(anchorY + 80, Math.min(canvas.height - 70, massCenter));
+
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  drawRuler(ppm);
+
+  // anclaje
+  ctx.fillStyle="#bfe7ff";
+  ctx.fillRect(anchorX-120, 16, 240, 14);
+  ctx.beginPath(); ctx.arc(anchorX, anchorY, 6, 0, Math.PI*2); ctx.fill();
+
+  // resorte y Spidey
+  drawSpring(anchorX, anchorY, massCenter-38, 14);
+  drawSpidey(anchorX, massCenter);
+
+  // leyenda
+  ctx.fillStyle="#ffffff"; ctx.font="12px system-ui,Segoe UI";
+  ctx.fillText(`x0 = ${x0.toFixed(3)} m`, anchorX+90, anchorY+16);
+  const yInst = (x0 + A*Math.cos(2*Math.PI*f*(performance.now()/1000 - t0))).toFixed(3);
+  ctx.fillText(`y(t) = ${yInst} m`, anchorX+90, anchorY+32);
+
+  if(running) requestAnimationFrame(render);
+}
+
+function start(){ running=true; t0 = performance.now()/1000; requestAnimationFrame(render); }
+function pause(){ running=false; }
+function reset(){ t0 = performance.now()/1000; updateReadouts(); }
+
+/* Listeners */
+["modeCalcF","modeFixF","fSet","mSp","mMJ","withMJ","kVal","L0","amp","ppm","speed"]
+ .forEach(id => $(id).addEventListener("input", updateReadouts));
+
+$("calibrate").addEventListener("click", calibrateK);
+$("autoscale").addEventListener("click", autoScale);
+$("playBtn").addEventListener("click", ()=>{ if(!running){ running=true; requestAnimationFrame(render);} });
+$("pauseBtn").addEventListener("click", pause);
+$("resetBtn").addEventListener("click", reset);
+
+/* Init */
+updateReadouts();
+autoScale();
+start();
+</script>
+</body>
+</html>
